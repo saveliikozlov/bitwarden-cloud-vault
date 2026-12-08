@@ -1,0 +1,62 @@
+# Terraform
+.terraform/
+.terraform.lock.hcl.bak
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# AWS and cloud credentials
+.aws/
+credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.csr
+
+# Environment and secret files
+.env
+.env.*
+!.env.example
+*.secret
+*.secrets
+secrets.json
+secrets.yaml
+secrets.yml
+secrets.tfvars
+
+# Bitwarden local runtime data and backups
+bwdata/
+global.override.env
+*.bak
+*.sql
+*.dump
+
+# Local personal team guides in Ukrainian
+team-guides/
+
+# Security scanner and cost tool caches
+.infracost/
+.checkov.cache
+*.sarif
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
