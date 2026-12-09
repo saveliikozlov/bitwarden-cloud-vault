@@ -48,3 +48,9 @@ variable "ssm_secrets_prefix" {
   type        = string
   default     = "/bitwarden/secrets/"
 }
+
+variable "allow_config_delivery" {
+  description = "Let the AWS Config service-linked role encrypt deliveries to the log bucket with this key."
+  type        = bool
+  default     = false
+}

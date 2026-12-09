@@ -21,4 +21,9 @@ resource "aws_guardduty_detector_feature" "disabled" {
   detector_id = aws_guardduty_detector.this[0].id
   name        = each.value
   status      = "DISABLED"
+
+  # AWS adds sub-features (for example EC2_AGENT_MANAGEMENT) on its own; they are inert while the parent is disabled.
+  lifecycle {
+    ignore_changes = [additional_configuration]
+  }
 }

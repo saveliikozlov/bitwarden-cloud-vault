@@ -4,7 +4,7 @@ resource "aws_cloudtrail" "this" {
   #checkov:skip=CKV_AWS_252:Alerting is done by EventBridge rules on individual API calls, not by per-file SNS notifications.
   #checkov:skip=CKV_AWS_35:Log files are encrypted with the shared CMK when enable_kms_cmk is true; Learner Lab fallback uses SSE-S3 bucket encryption.
   name                          = local.trail_name
-  s3_bucket_name                = aws_s3_bucket.logs.id
+  s3_bucket_name                = local.log_bucket_id
   s3_key_prefix                 = local.cloudtrail_prefix
   is_multi_region_trail         = true
   include_global_service_events = true

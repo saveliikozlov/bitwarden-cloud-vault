@@ -198,6 +198,30 @@ data "aws_iam_policy_document" "key" {
     }
   }
 
+  # AWS Config delivers configuration snapshots and history into the CMK-encrypted log bucket.
+  dynamic "statement" {
+    for_each = var.allow_config_delivery ? [1] : []
+
+    content {
+      sid       = "ConfigDeliveryToEncryptedBucket"
+      effect    = "Allow"
+      resources = ["*"]
+      actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
+
+      # With the service-linked role, Config writes to S3 and KMS as the service principal.
+      principals {
+        type        = "Service"
+        identifiers = ["config.amazonaws.com"]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "aws:SourceAccount"
+        values   = [local.account_id]
+      }
+    }
+  }
+
   # EventBridge and CloudWatch alarms publish to the encrypted security SNS topic.
   # This is why the topic cannot use the AWS-managed aws/sns key.
   statement {

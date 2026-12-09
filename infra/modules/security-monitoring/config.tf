@@ -60,6 +60,19 @@ locals {
   }
 }
 
+# Config cannot assume LabRole (its trust policy has no config.amazonaws.com), so the
+# AWS-managed service-linked role is used. Creating it is allowed even in Learner Lab.
+resource "aws_iam_service_linked_role" "config" {
+  count = var.enable_aws_config && var.config_role_arn == null ? 1 : 0
+
+  aws_service_name = "config.amazonaws.com"
+
+  # Learner Lab denies iam:TagRole; tags on a service-linked role carry no cost-allocation value anyway.
+  lifecycle {
+    ignore_changes = [tags, tags_all]
+  }
+}
+
 resource "aws_config_configuration_recorder" "this" {
   #checkov:skip=CKV2_AWS_48:Recording is deliberately scoped to the resource types our rules evaluate, to keep Config within budget.
   count = var.enable_aws_config ? 1 : 0
@@ -93,7 +106,7 @@ resource "aws_config_delivery_channel" "this" {
   count = var.enable_aws_config ? 1 : 0
 
   name           = "${var.name_prefix}-delivery"
-  s3_bucket_name = aws_s3_bucket.logs.id
+  s3_bucket_name = local.log_bucket_id
   s3_key_prefix  = local.config_prefix
   s3_kms_key_arn = var.kms_key_arn
 
@@ -101,7 +114,7 @@ resource "aws_config_delivery_channel" "this" {
     delivery_frequency = "TwentyFour_Hours"
   }
 
-  depends_on = [aws_config_configuration_recorder.this, aws_s3_bucket_policy.logs]
+  depends_on = [aws_config_configuration_recorder.this, aws_s3_bucket_policy.logs, aws_iam_service_linked_role.config]
 }
 
 resource "aws_config_configuration_recorder_status" "this" {
@@ -115,7 +128,7 @@ resource "aws_config_configuration_recorder_status" "this" {
 }
 
 resource "aws_config_config_rule" "this" {
-  for_each = var.enable_aws_config ? local.config_rules : {}
+  for_each = { for name, rule in local.config_rules : name => rule if var.enable_aws_config }
 
   name             = each.key
   input_parameters = each.value.params == null ? null : jsonencode(each.value.params)

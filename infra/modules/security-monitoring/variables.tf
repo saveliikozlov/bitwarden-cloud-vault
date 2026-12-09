@@ -26,6 +26,12 @@ variable "config_role_arn" {
   default     = null
 }
 
+variable "create_bucket_with_cloudformation" {
+  description = "Create the bare log bucket through CloudFormation. Needed in Learner Lab, where an SCP blocks the object lock read done by aws_s3_bucket."
+  type        = bool
+  default     = false
+}
+
 variable "enable_guardduty" {
   description = "Enable the GuardDuty detector (core data sources only, no paid protection plans)."
   type        = bool

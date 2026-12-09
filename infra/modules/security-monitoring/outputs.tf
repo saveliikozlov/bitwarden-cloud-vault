@@ -5,7 +5,7 @@ output "security_alerts_topic_arn" {
 
 output "log_bucket_name" {
   description = "S3 bucket holding CloudTrail and AWS Config logs."
-  value       = aws_s3_bucket.logs.id
+  value       = local.log_bucket_id
 }
 
 output "cloudtrail_arn" {

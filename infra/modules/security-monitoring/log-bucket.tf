@@ -1,9 +1,15 @@
 # Central bucket for CloudTrail and AWS Config delivery.
 # No Object Lock: this is a temporary student account that must be cleaned up after the course.
+#
+# The Learner Lab SCP denies s3:GetBucketObjectLockConfiguration, which aws_s3_bucket reads on
+# every refresh. In that mode the bare bucket is created by a minimal CloudFormation stack and
+# every other setting (encryption, versioning, policy, public access block) stays in Terraform.
 resource "aws_s3_bucket" "logs" {
   #checkov:skip=CKV_AWS_18:Server access logging of the log bucket itself would need a second bucket; CloudTrail already records management API calls on it.
   #checkov:skip=CKV_AWS_144:Cross-region replication is out of scope for the 50 USD budget.
   #checkov:skip=CKV2_AWS_62:No consumers for S3 event notifications on audit logs.
+  count = var.create_bucket_with_cloudformation ? 0 : 1
+
   bucket = local.log_bucket_name
 
   # Lets terraform destroy empty the bucket during course cleanup. The deny-delete bucket policy
@@ -11,8 +17,35 @@ resource "aws_s3_bucket" "logs" {
   force_destroy = true
 }
 
+resource "aws_cloudformation_stack" "log_bucket" {
+  count = var.create_bucket_with_cloudformation ? 1 : 0
+
+  name = "${var.name_prefix}-security-log-bucket"
+
+  template_body = jsonencode({
+    AWSTemplateFormatVersion = "2010-09-09"
+    Description              = "Bare S3 bucket for security logs; all settings are managed by Terraform"
+    Resources = {
+      Bucket = {
+        Type           = "AWS::S3::Bucket"
+        DeletionPolicy = "Delete"
+        Properties     = { BucketName = local.log_bucket_name }
+      }
+    }
+    Outputs = {
+      BucketName = { Value = { Ref = "Bucket" } }
+      BucketArn  = { Value = { "Fn::GetAtt" = ["Bucket", "Arn"] } }
+    }
+  })
+}
+
+locals {
+  log_bucket_id  = var.create_bucket_with_cloudformation ? aws_cloudformation_stack.log_bucket[0].outputs["BucketName"] : aws_s3_bucket.logs[0].id
+  log_bucket_arn = var.create_bucket_with_cloudformation ? aws_cloudformation_stack.log_bucket[0].outputs["BucketArn"] : aws_s3_bucket.logs[0].arn
+}
+
 resource "aws_s3_bucket_public_access_block" "logs" {
-  bucket = aws_s3_bucket.logs.id
+  bucket = local.log_bucket_id
 
   block_public_acls       = true
   ignore_public_acls      = true
@@ -21,7 +54,7 @@ resource "aws_s3_bucket_public_access_block" "logs" {
 }
 
 resource "aws_s3_bucket_ownership_controls" "logs" {
-  bucket = aws_s3_bucket.logs.id
+  bucket = local.log_bucket_id
 
   rule {
     object_ownership = "BucketOwnerEnforced"
@@ -29,7 +62,7 @@ resource "aws_s3_bucket_ownership_controls" "logs" {
 }
 
 resource "aws_s3_bucket_versioning" "logs" {
-  bucket = aws_s3_bucket.logs.id
+  bucket = local.log_bucket_id
 
   versioning_configuration {
     status = "Enabled"
@@ -38,7 +71,7 @@ resource "aws_s3_bucket_versioning" "logs" {
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "logs" {
   #checkov:skip=CKV2_AWS_67:Key rotation is enabled on the CMK in the kms module; AWS-managed keys rotate automatically.
-  bucket = aws_s3_bucket.logs.id
+  bucket = local.log_bucket_id
 
   rule {
     apply_server_side_encryption_by_default {
@@ -50,7 +83,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "logs" {
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "logs" {
-  bucket = aws_s3_bucket.logs.id
+  bucket = local.log_bucket_id
 
   rule {
     id     = "expire-audit-logs"
@@ -79,7 +112,7 @@ data "aws_iam_policy_document" "logs_bucket" {
     sid       = "DenyInsecureTransport"
     effect    = "Deny"
     actions   = ["s3:*"]
-    resources = [aws_s3_bucket.logs.arn, "${aws_s3_bucket.logs.arn}/*"]
+    resources = [local.log_bucket_arn, "${local.log_bucket_arn}/*"]
 
     principals {
       type        = "*"
@@ -98,7 +131,7 @@ data "aws_iam_policy_document" "logs_bucket" {
     effect = "Deny"
     # Lifecycle expiration still works: it is performed by S3 itself, not by a principal.
     actions   = ["s3:DeleteObject", "s3:DeleteObjectVersion", "s3:DeleteBucket"]
-    resources = [aws_s3_bucket.logs.arn, "${aws_s3_bucket.logs.arn}/*"]
+    resources = [local.log_bucket_arn, "${local.log_bucket_arn}/*"]
 
     principals {
       type        = "*"
@@ -110,7 +143,7 @@ data "aws_iam_policy_document" "logs_bucket" {
     sid       = "CloudTrailAclCheck"
     effect    = "Allow"
     actions   = ["s3:GetBucketAcl"]
-    resources = [aws_s3_bucket.logs.arn]
+    resources = [local.log_bucket_arn]
 
     principals {
       type        = "Service"
@@ -128,7 +161,7 @@ data "aws_iam_policy_document" "logs_bucket" {
     sid       = "CloudTrailWrite"
     effect    = "Allow"
     actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.logs.arn}/${local.cloudtrail_prefix}/AWSLogs/${local.account_id}/*"]
+    resources = ["${local.log_bucket_arn}/${local.cloudtrail_prefix}/AWSLogs/${local.account_id}/*"]
 
     principals {
       type        = "Service"
@@ -152,7 +185,7 @@ data "aws_iam_policy_document" "logs_bucket" {
     sid       = "ConfigAclCheckAndList"
     effect    = "Allow"
     actions   = ["s3:GetBucketAcl", "s3:ListBucket"]
-    resources = [aws_s3_bucket.logs.arn]
+    resources = [local.log_bucket_arn]
 
     principals {
       type        = "Service"
@@ -170,7 +203,7 @@ data "aws_iam_policy_document" "logs_bucket" {
     sid       = "ConfigWrite"
     effect    = "Allow"
     actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.logs.arn}/${local.config_prefix}/AWSLogs/${local.account_id}/Config/*"]
+    resources = ["${local.log_bucket_arn}/${local.config_prefix}/AWSLogs/${local.account_id}/Config/*"]
 
     principals {
       type        = "Service"
@@ -192,7 +225,7 @@ data "aws_iam_policy_document" "logs_bucket" {
 }
 
 resource "aws_s3_bucket_policy" "logs" {
-  bucket = aws_s3_bucket.logs.id
+  bucket = local.log_bucket_id
   policy = data.aws_iam_policy_document.logs_bucket.json
 
   depends_on = [aws_s3_bucket_public_access_block.logs]
