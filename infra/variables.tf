@@ -1,11 +1,11 @@
 variable "aws_region" {
-  description = "AWS region for all project resources. AWS Academy Learner Lab allows us-east-1 and us-west-2."
+  description = "AWS region for all project resources. Restricted to us-east-1 and us-west-2 to match AWS Academy Learner Lab and the DenyUnsupportedRegions SCP."
   type        = string
   default     = "us-east-1"
 
   validation {
-    condition     = contains(["us-east-1", "us-west-2", "eu-central-1", "eu-west-1"], var.aws_region)
-    error_message = "Region must be one of us-east-1, us-west-2, eu-central-1, or eu-west-1."
+    condition     = contains(["us-east-1", "us-west-2"], var.aws_region)
+    error_message = "Region must be us-east-1 or us-west-2."
   }
 }
 
@@ -61,7 +61,7 @@ variable "availability_zones" {
 }
 
 variable "allowed_cidrs" {
-  description = "IPv4 CIDR blocks permitted to reach the Application Load Balancer over HTTPS and HTTP."
+  description = "IPv4 CIDR blocks permitted to reach the Application Load Balancer over HTTPS on port 443 and HTTP on port 80. Port 80 is used only for a 301 redirect to HTTPS."
   type        = list(string)
   default     = []
 
