@@ -8,6 +8,10 @@ resource "aws_s3_bucket" "logs" {
   #checkov:skip=CKV_AWS_18:Server access logging of the log bucket itself would need a second bucket; CloudTrail already records management API calls on it.
   #checkov:skip=CKV_AWS_144:Cross-region replication is out of scope for the 50 USD budget.
   #checkov:skip=CKV2_AWS_62:No consumers for S3 event notifications on audit logs.
+  #checkov:skip=CKV2_AWS_61:Lifecycle is configured in aws_s3_bucket_lifecycle_configuration.logs (referenced through local.log_bucket_id).
+  #checkov:skip=CKV2_AWS_6:Public access block is configured in aws_s3_bucket_public_access_block.logs.
+  #checkov:skip=CKV_AWS_145:Encryption is configured in aws_s3_bucket_server_side_encryption_configuration.logs (CMK when enabled).
+  #checkov:skip=CKV_AWS_21:Versioning is configured in aws_s3_bucket_versioning.logs.
   count = var.create_bucket_with_cloudformation ? 0 : 1
 
   bucket = local.log_bucket_name
@@ -18,6 +22,7 @@ resource "aws_s3_bucket" "logs" {
 }
 
 resource "aws_cloudformation_stack" "log_bucket" {
+  #checkov:skip=CKV_AWS_124:One-resource helper stack managed by Terraform; changes are visible in CloudTrail and Terraform plans.
   count = var.create_bucket_with_cloudformation ? 1 : 0
 
   name = "${var.name_prefix}-security-log-bucket"

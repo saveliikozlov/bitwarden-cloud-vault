@@ -1,4 +1,4 @@
-# Security Engineer modules: KMS and security monitoring.
+# Security Engineer modules: IAM, KMS and security monitoring.
 # Kept in a separate file so Ops and Security changes to the root module do not conflict.
 
 locals {
@@ -11,9 +11,25 @@ locals {
     local.caller_arn_parts[0], local.caller_arn_parts[1], local.caller_arn_parts[2],
   )
 
-  # Workload role that uses application data and runs the remediation Lambda.
-  # Learner Lab: the pre-created LabRole. Standard account: roles from the IAM module.
-  workload_role_arn = var.use_learner_lab ? data.aws_iam_role.lab[0].arn : ""
+  # Learner Lab: the pre-created LabRole plays every workload role.
+  # Standard account: dedicated least-privilege roles from the IAM module.
+  lab_role_arn         = var.use_learner_lab ? data.aws_iam_role.lab[0].arn : null
+  workload_role_arn    = coalesce(local.lab_role_arn, module.iam.ec2_role_arn, "")
+  remediation_role_arn = coalesce(local.lab_role_arn, module.iam.remediation_role_arn, "")
+
+  kms_admin_arns = [for arn in [local.terraform_principal_arn, module.iam.security_role_arn] : arn if arn != null]
+  kms_user_arns  = distinct([for arn in [local.workload_role_arn, local.remediation_role_arn] : arn if arn != ""])
+}
+
+module "iam" {
+  source = "./modules/iam"
+
+  enable_iam_management      = local.effective_features.iam_management
+  name_prefix                = local.name_prefix
+  state_bucket_name          = "bitwarden-cloud-vault-tfstate-${data.aws_caller_identity.current.account_id}"
+  backup_bucket_name         = "${local.name_prefix}-backups-${data.aws_caller_identity.current.account_id}"
+  kms_key_alias              = local.name_prefix
+  security_alerts_topic_name = "${local.name_prefix}-security-alerts"
 }
 
 module "kms" {
@@ -21,8 +37,8 @@ module "kms" {
 
   enable_kms_cmk = local.effective_features.kms_cmk
   key_alias      = local.name_prefix
-  key_admin_arns = [local.terraform_principal_arn]
-  key_user_arns  = compact([local.workload_role_arn])
+  key_admin_arns = local.kms_admin_arns
+  key_user_arns  = local.kms_user_arns
 
   allow_config_delivery = local.effective_features.aws_config
 }
@@ -33,7 +49,7 @@ module "security_monitoring" {
   name_prefix                       = local.name_prefix
   alert_email                       = var.alert_email
   kms_key_arn                       = module.kms.key_arn
-  remediation_role_arn              = local.workload_role_arn
+  remediation_role_arn              = local.remediation_role_arn
   create_bucket_with_cloudformation = var.use_learner_lab
   enable_guardduty                  = local.effective_features.guardduty
   enable_aws_config                 = local.effective_features.aws_config
