@@ -17,7 +17,9 @@ This directory holds the Terraform root module and child modules for deploying o
 
 ## AWS Academy Learner Lab mode
 
-By default, `use_learner_lab` is `true` and `aws_region` is `us-east-1`. In this mode, Terraform uses pre-created `LabRole` and `LabInstanceProfile` and keeps restricted resources behind feature flags (`enable_iam_management`, `enable_kms_cmk`, `enable_aws_config`, `enable_guardduty`, `enable_budgets`). On a standard AWS account, set `use_learner_lab = false` and enable the feature flags in your local `terraform.tfvars`.
+By default, `use_learner_lab` is `true` and `aws_region` is `us-east-1`. In this mode, Terraform uses pre-created `LabRole` and `LabInstanceProfile` and forces `local.effective_features.iam_management` to `false` even if `enable_iam_management` is `true`.
+
+Only `iam_management` turns off automatically when `use_learner_lab` is `true`. The remaining feature flags default to `false`: `enable_kms_cmk`, `enable_aws_config`, `enable_guardduty`, and `enable_budgets`. You control those flags through your local `terraform.tfvars`, so the team can enable individual services that the active Learner Lab environment permits. On a standard AWS account, set `use_learner_lab = false` and enable the required feature flags in `terraform.tfvars`.
 
 ## Local validation commands
 
