@@ -62,3 +62,6 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# Terraform build artifacts (Lambda zips)
+.build/
