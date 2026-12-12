@@ -11,11 +11,31 @@ output "vpc_cidr_block" {
 output "public_subnet_ids" {
   description = "IDs of the two public subnets across Availability Zones."
   value       = aws_subnet.public[*].id
+
+  depends_on = [
+    aws_route.public_internet,
+    aws_route_table_association.public,
+    aws_network_acl.public,
+  ]
 }
 
 output "private_subnet_ids" {
   description = "IDs of the two private application subnets across Availability Zones."
   value       = aws_subnet.private[*].id
+
+  depends_on = [
+    aws_route.private_nat,
+    aws_eip_association.nat,
+    aws_route_table_association.private,
+    aws_vpc_endpoint.s3,
+    aws_network_acl.private,
+    aws_network_acl_rule.private_in_ephemeral_tcp,
+    aws_network_acl_rule.private_out_https,
+    aws_network_acl_rule.private_out_smtp,
+    aws_vpc_security_group_egress_rule.bitwarden_https,
+    aws_vpc_security_group_ingress_rule.nat_https_from_bitwarden,
+    aws_vpc_security_group_egress_rule.nat_https,
+  ]
 }
 
 output "public_subnet_cidrs" {
