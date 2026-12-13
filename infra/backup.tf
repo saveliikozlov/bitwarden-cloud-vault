@@ -8,7 +8,7 @@ variable "enable_aws_backup" {
 }
 
 variable "backup_role_arn" {
-  description = "Optional IAM role ARN for AWS Backup in standard AWS accounts (for example BitwardenBackupRole). In Learner Lab mode LabRole is used automatically."
+  description = "Optional IAM role ARN override for AWS Backup in standard AWS accounts. Null uses BitwardenBackupRole from module.iam when enable_iam_management is true. In Learner Lab mode LabRole is used automatically."
   type        = string
   default     = null
 }
@@ -27,7 +27,7 @@ module "backup" {
   kms_key_arn                       = module.kms.key_arn
   create_bucket_with_cloudformation = var.use_learner_lab
   enable_aws_backup                 = var.enable_aws_backup
-  backup_role_arn                   = var.use_learner_lab ? data.aws_iam_role.lab[0].arn : var.backup_role_arn
+  backup_role_arn                   = var.use_learner_lab ? data.aws_iam_role.lab[0].arn : try(coalesce(var.backup_role_arn, module.iam.backup_role_arn), null)
   maintenance_window_role_arn       = var.maintenance_window_role_arn
   enable_failure_alerts             = true
   alert_topic_arn                   = module.security_monitoring.security_alerts_topic_arn
