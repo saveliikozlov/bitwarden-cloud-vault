@@ -71,7 +71,14 @@ Restart the container:
 docker compose restart
 ```
 
-## 7. References
+## 7. Access and Permissions
+
+- Files in `/opt/bitwarden/` are owned by root.
+- The deployment script must be run as root.
+- The `bwops` user manages the Bitwarden container using `sudo bitwarden-ops`.
+- Access to application secrets is restricted.
+
+## 8. References
 
 - [Bitwarden Lite Deployment](https://bitwarden.com/help/install-and-deploy-lite/)
 - [Docker Compose Documentation](https://docs.docker.com/compose/)
