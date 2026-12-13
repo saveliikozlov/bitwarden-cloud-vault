@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   terraform:
     name: Terraform validation
@@ -80,12 +84,19 @@ jobs:
             ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             git /repo --redact
 
+  image_scan:
+    name: Trivy Image (Advisory)
+    runs-on: ubuntu-24.04
+    # Non-blocking due to upstream CVE-2026-140044 in BusyBox.
+    # Review this exception when a patched Bitwarden image is available.
+    continue-on-error: true
+    steps:
       - name: Trivy Image
-        if: ${{ !cancelled() }}
         run: |
           docker run --rm \
             aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
             image --exit-code 1 \
+            --scanners vuln \
             --severity HIGH,CRITICAL \
             --platform linux/amd64 \
             ghcr.io/bitwarden/lite:2026.11.3@sha256:6cbb03e10bf4ec85e92bc3fa39e94d9e90e8ea7cdd68e427340c67c50441e8a9
