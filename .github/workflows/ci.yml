@@ -54,6 +54,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Trivy Config
         run: |
@@ -77,4 +78,4 @@ jobs:
           docker run --rm \
             -v "$PWD:/repo:ro" \
             ghcr.io/gitleaks/gitleaks:v8.30.1 \
-            dir /repo --redact
+            git /repo --redact
