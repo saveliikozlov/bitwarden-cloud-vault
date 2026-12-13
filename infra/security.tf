@@ -1,6 +1,12 @@
 # Security Engineer modules: IAM, KMS and security monitoring.
 # Kept in a separate file so Ops and Security changes to the root module do not conflict.
 
+variable "enable_secrets_manager_demo" {
+  description = "Create one Secrets Manager demo secret with a resource policy (0.40 USD per month)."
+  type        = bool
+  default     = false
+}
+
 locals {
   # Principal that runs Terraform: voclabs in Learner Lab, the GitHub OIDC apply role in CI.
   # Converts arn:aws:sts::<acct>:assumed-role/<role>/<session> into arn:aws:iam::<acct>:role/<role>
@@ -41,6 +47,9 @@ module "kms" {
   key_user_arns  = local.kms_user_arns
 
   allow_config_delivery = local.effective_features.aws_config
+
+  enable_secrets_manager_demo = var.enable_secrets_manager_demo
+  secret_reader_arns          = local.workload_role_arn != "" ? [local.workload_role_arn] : []
 }
 
 module "security_monitoring" {
@@ -84,4 +93,14 @@ output "security_log_bucket" {
 output "security_remediation_function" {
   description = "Auto-remediation Lambda function name."
   value       = module.security_monitoring.remediation_function_name
+}
+
+output "security_backup_role_arn" {
+  description = "BitwardenBackupRole ARN for AWS Backup in standard accounts, null in Learner Lab (use LabRole)."
+  value       = module.iam.backup_role_arn
+}
+
+output "security_demo_secret_arn" {
+  description = "Secrets Manager demo secret ARN, null when the demo is disabled."
+  value       = module.kms.demo_secret_arn
 }

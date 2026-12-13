@@ -199,3 +199,40 @@ resource "aws_iam_role_policy_attachment" "remediation" {
   role       = aws_iam_role.remediation[0].name
   policy_arn = aws_iam_policy.remediation[0].arn
 }
+
+# ---------------------------------------------------------------- AWS Backup service role
+# Dedicated Bitwarden* role so the GitHub apply role can pass it (iam:PassRole is limited to Bitwarden*).
+# A fresh account has no AWSBackupDefaultServiceRole until someone opens AWS Backup in the console.
+data "aws_iam_policy_document" "backup_trust" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["backup.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+  }
+}
+
+resource "aws_iam_role" "backup" {
+  count = local.n
+
+  name               = "BitwardenBackupRole"
+  description        = "AWS Backup service role for daily EBS snapshots of the Bitwarden host"
+  assume_role_policy = data.aws_iam_policy_document.backup_trust.json
+}
+
+# Backup only: restores are a manual Ops action, so the restore policy is not attached by default.
+resource "aws_iam_role_policy_attachment" "backup" {
+  count = local.n
+
+  role       = aws_iam_role.backup[0].name
+  policy_arn = "arn:${local.partition}:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForBackup"
+}

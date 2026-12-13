@@ -82,6 +82,7 @@ Management account (Organizations, billing, SCPs; no workloads)
 5. **SCPs**: attach the four templates below.
 6. **AWS Audit Manager**: enable the CIS and GDPR frameworks to collect evidence continuously from Config, CloudTrail and Security Hub for audits.
 7. **Log Archive hardening**: S3 Object Lock in Compliance mode with 1-year retention for the organization trail (not possible in our temporary student account).
+8. **Bitwarden Enterprise organization**: replace the free organization (2 members, 2 collections) with an Enterprise license to get SSO (for example with IAM Identity Center as the SAML identity provider), groups, Admin and custom roles, event logs, and enforced policies (two-step login, master password strength, no personal vault export).
 
 ## 4. Service Control Policies
 
