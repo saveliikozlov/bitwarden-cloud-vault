@@ -1,0 +1,2 @@
+# BusyBox httpd is not used by Bitwarden Lite; re-check when a patched image ships
+CVE-2026-140044 exp:2027-01-31
