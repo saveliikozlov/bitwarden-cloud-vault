@@ -18,7 +18,7 @@ Before enabling AWS Backup in Learner Lab, verify that `LabRole` trusts `backup.
 aws iam get-role --role-name LabRole --query Role.AssumeRolePolicyDocument
 ```
 
-If `backup.amazonaws.com` is absent or AWS Backup APIs are denied, set `enable_aws_backup = false` in local `terraform.tfvars`. Disabling AWS Backup removes automated EBS snapshots while keeping daily encrypted S3 vault archives active. In a standard AWS account, supply a dedicated `BitwardenBackupRole` via `backup_role_arn`.
+If `backup.amazonaws.com` is absent or AWS Backup APIs are denied, set `enable_aws_backup = false` in local `terraform.tfvars`. Disabling AWS Backup removes automated EBS snapshots while keeping daily encrypted S3 vault archives active. In a standard AWS account with `enable_iam_management = true`, root wiring passes `BitwardenBackupRole` automatically via `module.iam.backup_role_arn`.
 
 ## Teardown order in Learner Lab mode
 

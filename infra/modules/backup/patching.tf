@@ -128,7 +128,8 @@ resource "aws_cloudwatch_event_rule" "patching_window_failed" {
     source        = ["aws.ssm"]
     "detail-type" = ["Maintenance Window Execution State-change Notification"]
     detail = {
-      status = ["FAILED", "TIMED_OUT"]
+      "window-id" = [aws_ssm_maintenance_window.patching.id]
+      status      = ["FAILED", "TIMED_OUT"]
     }
   })
 }
