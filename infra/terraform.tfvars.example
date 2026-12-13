@@ -21,3 +21,9 @@ enable_kms_cmk        = false
 enable_aws_config     = false
 enable_guardduty      = false
 enable_budgets        = false
+
+# Compute and ALB controls
+# Keep enable_https_listener = false on the first apply until the ACM validation CNAME is live.
+# Set enable_alb = false between work sessions to pause ~0.79 USD/day in ALB and IPv4 charges.
+enable_alb            = true
+enable_https_listener = false

@@ -1,0 +1,129 @@
+#!/bin/bash
+set -euo pipefail
+
+# Bootstrap Amazon Linux 2023 host for official Bitwarden Lite (ghcr.io/bitwarden/lite).
+# Contains no secrets; Bitwarden runtime secrets are loaded as root from AWS SSM Parameter Store.
+
+# 1. Provision OS users, directories, and narrow sudo wrapper FIRST so SSM Run As works even if a later network step fails.
+for user in bwreadonly bwdev bwops; do
+  if ! id "$user" >/dev/null 2>&1; then
+    useradd --create-home --shell /bin/bash "$user"
+  fi
+  passwd -l "$user" >/dev/null 2>&1 || true
+done
+
+# Create Bitwarden data, logs, and backup staging directories owned by the container UID/GID (default 911:911).
+# Keeps vault data inaccessible to bwops, bwdev, and bwreadonly shell accounts.
+mkdir -p /opt/bitwarden/bwdata /opt/bitwarden/logs /opt/bitwarden/backups
+chown root:root /opt/bitwarden
+chmod 0755 /opt/bitwarden
+chown -R "${bitwarden_uid}:${bitwarden_gid}" /opt/bitwarden/bwdata /opt/bitwarden/logs /opt/bitwarden/backups
+chmod 0700 /opt/bitwarden/bwdata /opt/bitwarden/logs /opt/bitwarden/backups
+
+# Install root-owned operational wrapper for bwops instead of granting root-equivalent docker group membership.
+cat <<'EOF' > /usr/local/sbin/bitwarden-ops
+#!/bin/bash
+set -euo pipefail
+COMPOSE_FILE="/opt/bitwarden/docker-compose.yml"
+case "$${1:-}" in
+  start)   exec /usr/bin/docker compose -f "$COMPOSE_FILE" up -d ;;
+  stop)    exec /usr/bin/docker compose -f "$COMPOSE_FILE" down ;;
+  restart) exec /usr/bin/docker compose -f "$COMPOSE_FILE" restart ;;
+  status)  exec /usr/bin/docker compose -f "$COMPOSE_FILE" ps ;;
+  logs)    exec /usr/bin/docker compose -f "$COMPOSE_FILE" logs --tail=200 ;;
+  *)
+    echo "Usage: $0 {start|stop|restart|status|logs}" >&2
+    exit 2
+    ;;
+esac
+EOF
+chown root:root /usr/local/sbin/bitwarden-ops
+chmod 0750 /usr/local/sbin/bitwarden-ops
+
+cat <<'EOF' > /etc/sudoers.d/bwops
+bwops ALL=(root) NOPASSWD: /usr/local/sbin/bitwarden-ops start, /usr/local/sbin/bitwarden-ops stop, /usr/local/sbin/bitwarden-ops restart, /usr/local/sbin/bitwarden-ops status, /usr/local/sbin/bitwarden-ops logs
+EOF
+chown root:root /etc/sudoers.d/bwops
+chmod 0440 /etc/sudoers.d/bwops
+visudo -cf /etc/sudoers.d/bwops
+
+systemctl enable --now amazon-ssm-agent
+
+# 2. Retry helper for outbound network and S3 Gateway Endpoint readiness during cold VPC bring-up.
+retry() {
+  local attempts="$1"
+  local delay="$2"
+  shift 2
+  local n=1
+  until "$@"; do
+    if [ "$n" -ge "$attempts" ]; then
+      return 1
+    fi
+    n=$((n + 1))
+    sleep "$delay"
+  done
+}
+
+# 3. Update AL2023 packages explicitly via --releasever=latest and install Docker, rsyslog, and iptables-nft.
+retry 10 5 dnf update -y --releasever=latest
+retry 5 5 dnf install -y --releasever=latest docker rsyslog iptables-nft
+
+# 4. Block local non-root shell users from querying IMDS (169.254.169.254) so host IAM role credentials
+# cannot be read by bwops, bwdev, or bwreadonly. Root (SSM Agent, secret loader, CloudWatch Agent) stays allowed.
+cat <<'EOF' > /usr/local/sbin/block-imds-nonroot.sh
+#!/bin/bash
+set -euo pipefail
+if ! /usr/sbin/iptables -C OUTPUT -d 169.254.169.254 -m owner ! --uid-owner 0 -j REJECT 2>/dev/null; then
+  /usr/sbin/iptables -I OUTPUT -d 169.254.169.254 -m owner ! --uid-owner 0 -j REJECT
+fi
+EOF
+chown root:root /usr/local/sbin/block-imds-nonroot.sh
+chmod 0750 /usr/local/sbin/block-imds-nonroot.sh
+
+cat <<'EOF' > /etc/systemd/system/block-imds-nonroot.service
+[Unit]
+Description=Reject EC2 IMDS access for non-root local users
+After=network-pre.target
+Before=network.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/block-imds-nonroot.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable --now block-imds-nonroot.service
+
+# 5. Configure Docker daemon with bounded JSON log rotation to protect the 20 GiB root EBS volume.
+mkdir -p /etc/docker
+cat <<'EOF' > /etc/docker/daemon.json
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  }
+}
+EOF
+
+systemctl enable --now rsyslog
+systemctl enable --now docker
+
+# 6. Install pinned Docker Compose v2 CLI plugin and verify its SHA-256 digest before enabling execution.
+COMPOSE_PLUGIN_DIR="/usr/libexec/docker/cli-plugins"
+COMPOSE_BIN="$COMPOSE_PLUGIN_DIR/docker-compose"
+COMPOSE_URL="https://github.com/docker/compose/releases/download/${docker_compose_version}/docker-compose-linux-${compose_arch}"
+mkdir -p "$COMPOSE_PLUGIN_DIR"
+retry 10 10 curl -fsSL --connect-timeout 10 --max-time 120 "$COMPOSE_URL" -o "$COMPOSE_BIN"
+if ! echo "${compose_sha256}  $COMPOSE_BIN" | sha256sum -c -; then
+  rm -f "$COMPOSE_BIN"
+  exit 1
+fi
+chmod 0755 "$COMPOSE_BIN"
+
+# 7. Write bootstrap completion marker for operational verification.
+date -u +"%Y-%m-%dT%H:%M:%SZ" > /var/lib/bitwarden-bootstrap-complete
+chmod 0644 /var/lib/bitwarden-bootstrap-complete
