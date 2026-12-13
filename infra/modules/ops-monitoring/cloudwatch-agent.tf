@@ -37,6 +37,7 @@ resource "aws_cloudwatch_log_group" "bitwarden_app" {
 # log groups so the agent never needs logs:PutRetentionPolicy.
 resource "aws_ssm_parameter" "cwagent_config" {
   #checkov:skip=CKV_AWS_337:Non-secret CloudWatch Agent JSON configuration; secrets live under /bitwarden/secrets/* as SecureString.
+  #checkov:skip=CKV2_AWS_34:Non-secret CloudWatch Agent JSON configuration; secrets live under /bitwarden/secrets/* as SecureString.
   name        = "AmazonCloudWatch-SecurityConfig"
   description = "CloudWatch Agent config collecting memory, root disk, AL2023 /var/log/secure, and Bitwarden Lite logs"
   type        = "String"
