@@ -19,6 +19,8 @@ locals {
   alerts_topic_arn  = "arn:${local.partition}:sns:${local.region}:${local.account_id}:${var.security_alerts_topic_name}"
   log_groups_arn    = "arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:${trimsuffix(var.log_group_prefix, "/")}/*"
 
+  dev_log_group_arns = [for name in var.dev_log_group_names : "arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:${name}"]
+
   # Human roles can only be assumed with MFA used in the last hour.
   mfa_conditions = [
     { test = "Bool", variable = "aws:MultiFactorAuthPresent", values = ["true"] },

@@ -22,3 +22,8 @@ output "encryption_mode" {
   description = "Human-readable encryption mode for documentation and outputs."
   value       = var.enable_kms_cmk ? "customer-managed-key" : "aws-managed-keys"
 }
+
+output "demo_secret_arn" {
+  description = "ARN of the Secrets Manager demo secret, or null when the demo is disabled."
+  value       = var.enable_secrets_manager_demo ? aws_secretsmanager_secret.demo[0].arn : null
+}

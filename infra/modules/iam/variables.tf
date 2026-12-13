@@ -47,6 +47,12 @@ variable "log_group_prefix" {
   default     = "/bitwarden/"
 }
 
+variable "dev_log_group_names" {
+  description = "CloudWatch Logs groups the App Developer role may read. Host auth logs, VPC Flow Logs and Session Manager transcripts are excluded on purpose."
+  type        = list(string)
+  default     = ["/bitwarden/app"]
+}
+
 variable "breakglass_trusted_principal_arns" {
   description = "Principals allowed to assume BreakGlassRole (with MFA). Empty means any IAM user in this account with MFA."
   type        = list(string)
