@@ -40,7 +40,7 @@ Secrets must never be committed to Git.
 
 ## 5. Deployment
 
-Copy the application files to `/opt/bitwarden/` on the EC2 instance. \
+Copy the application files to `/opt/bitwarden/` on the EC2 instance.
 Run the deployment script as root using AWS SSM Run Command.
 
 ```bash
@@ -48,7 +48,8 @@ cd /opt/bitwarden
 bash scripts/deploy.sh "<domain>" "<public-subnet-cidrs>"
 ```
 
-Replace the arguments with the actual domain and public subnet CIDRs. \
+Replace the arguments with the actual domain and public subnet CIDRs.
+The public subnet CIDRs must be comma-separated, for example `10.10.1.0/24,10.10.2.0/24` for the default VPC configuration.
 The script loads secrets, creates the `.env` file, starts the container, and checks the application status.
 
 ## 6. Container Management
@@ -75,7 +76,7 @@ docker compose restart
 
 - Files in `/opt/bitwarden/` are owned by root.
 - The deployment script must be run as root.
-- The `bwops` user manages the Bitwarden container using `sudo bitwarden-ops`.
+- The `bwops` user manages the Bitwarden container using `sudo /usr/local/sbin/bitwarden-ops`.
 - Access to application secrets is restricted.
 
 ## 8. References
