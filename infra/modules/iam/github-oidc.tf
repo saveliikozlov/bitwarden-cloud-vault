@@ -71,10 +71,22 @@ resource "aws_iam_policy" "terraform_state" {
 
 # ReadOnlyAccess can read data; the plan role must still never see vault secrets or backups.
 data "aws_iam_policy_document" "ci_data_guardrails" {
+  # Terraform must refresh non-secret parameters (e.g. AmazonCloudWatch-SecurityConfig),
+  # so direct reads are denied only under the secrets prefix.
+  statement {
+    sid       = "DenyVaultSecretParameters"
+    effect    = "Deny"
+    actions   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParameterHistory"]
+    resources = [local.secrets_arn]
+  }
+
+  # GetParametersByPath is authorized against the requested path only, so a recursive read of
+  # /bitwarden would bypass a prefix-scoped deny. Terraform does not need it; keep it denied everywhere.
+  # kms:Decrypt stays denied too, so SecureString values cannot be decrypted by any other route.
   statement {
     sid       = "DenyVaultData"
     effect    = "Deny"
-    actions   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath", "secretsmanager:GetSecretValue", "kms:Decrypt"]
+    actions   = ["ssm:GetParametersByPath", "secretsmanager:GetSecretValue", "kms:Decrypt"]
     resources = ["*"]
   }
 
