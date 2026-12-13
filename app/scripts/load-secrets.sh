@@ -73,6 +73,7 @@ trap 'rm -f "$TEMP_FILE"' EXIT
 
     echo "globalSettings__mail__smtp__port=587"
     echo "globalSettings__mail__smtp__ssl=false"
+    echo "globalSettings__mail__smtp__startTls=true"
 
 } > "$TEMP_FILE"
 
