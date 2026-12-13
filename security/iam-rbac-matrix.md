@@ -19,6 +19,7 @@ Owner: Security Engineer. Source of truth for the policies in `infra/modules/iam
 | `BitwardenSecurityRole` | Security Engineer (Alina) | Group `BitwardenSecurity`, MFA | 1 h |
 | `BitwardenEc2Role` | Bitwarden EC2 host | Instance profile | Automatic rotation |
 | `BitwardenRemediationRole` | Auto-remediation Lambda | Lambda service, `aws:SourceAccount` | Per invocation |
+| `BitwardenBackupRole` | AWS Backup daily EBS snapshots | AWS Backup service, `aws:SourceAccount` | Per backup job |
 | `BitwardenGitHubPlanRole` | GitHub Actions, pull requests | OIDC, `sub = repo:saveliikozlov/bitwarden-cloud-vault:pull_request` | 1 h |
 | `BitwardenGitHubApplyRole` | GitHub Actions, `main` branch | OIDC, `sub = repo:saveliikozlov/bitwarden-cloud-vault:ref:refs/heads/main` | 1 h |
 | `BreakGlassRole` | Emergency only | MFA within 15 min, alert on every use, boundary | 30 min by runbook (IAM minimum is 1 h) |
@@ -33,7 +34,7 @@ Legend: ✅ allowed · ⚠️ allowed with a restriction · ❌ denied (implicit
 | Start / stop / reboot Bitwarden EC2 | ⚠️ tag `application=bitwarden` | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
 | Session Manager shell on Bitwarden EC2 | ⚠️ Run As `bwops` | ⚠️ Run As `bwdev` | ❌ | – | ❌ | ❌ | ❌ | ✅ |
 | `AWS-StartSSHSession`, port forwarding | ⛔ | ⛔ | ❌ | – | ❌ | ❌ | ❌ | ✅ |
-| Read Bitwarden logs (`/bitwarden/*`) | ✅ | ⚠️ `/bitwarden/*` only | ✅ | ⚠️ write only | ⚠️ own log group | ✅ | ✅ | ✅ |
+| Read Bitwarden logs (`/bitwarden/*`) | ✅ | ⚠️ `/bitwarden/app` only | ✅ | ⚠️ write only | ⚠️ own log group | ✅ | ✅ | ✅ |
 | Write backups to S3 | ⚠️ via AWS Backup | ❌ | ❌ | ⚠️ PutObject only | ❌ | ❌ | ✅ | ✅ |
 | Download backups | ⚠️ restore tests | ❌ | ⛔ | ❌ | ❌ | ⛔ | ⛔ | ✅ |
 | Delete backups or backup bucket | ⛔ bucket policy | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ bucket policy |
