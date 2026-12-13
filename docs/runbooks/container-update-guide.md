@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-This guide describes how to safely update the Bitwarden Docker container without losing application data. \
+This guide describes how to safely update the Bitwarden Docker container without losing application data.  
 AWS SSM Patch Manager updates the operating system but does not update Docker images.
 
 ## 2. Before Updating
@@ -21,13 +21,13 @@ Use Trivy to check the new Docker image for vulnerabilities.
 trivy image --severity HIGH,CRITICAL --exit-code 1 ghcr.io/bitwarden/lite:<version>
 ```
 
-Replace `<version>` with the selected Bitwarden version.  \
+Replace `<version>` with the selected Bitwarden version.   
 Do not continue if the security scan fails. Review the results with the Security Engineer.
 
 ## 4. Container Update
 
-Update the image version in `docker-compose.yml`.  \
-Always use a fixed image version instead of the `latest` tag.  \
+Update the image version in `docker-compose.yml`.   
+Always use a fixed image version instead of the `latest` tag.   
 After the changes are reviewed and approved, use AWS Systems Manager Run Command to run the update on the EC2 instance.
 
 ```bash

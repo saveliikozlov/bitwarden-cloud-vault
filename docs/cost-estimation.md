@@ -2,8 +2,8 @@
 
 ## 1. Budget
 
-The total project budget is $50. \
-The AWS region is `us-east-1` (North Virginia). \
+The total project budget is $50.  
+The AWS region is `us-east-1` (North Virginia).  
 The following costs are estimates based on 30 days (720 hours) of operation.
 
 ## 2. Estimated Infrastructure Costs
@@ -44,7 +44,7 @@ To stay within the $50 budget:
 | ALB running for only 10 days | $31.64 |
 | Max total project budget | $50.00 |
 
-The second scenario leaves more budget for monitoring, security services, backups, and other usage costs. \
+The second scenario leaves more budget for monitoring, security services, backups, and other usage costs.  
 Actual costs must be checked in AWS during deployment.
 
 ## 5. References

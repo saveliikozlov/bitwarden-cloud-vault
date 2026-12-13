@@ -2,9 +2,9 @@
 
 ## 1. Overview
 
-This project will deploy an official self-hosted Bitwarden password manager on AWS. \
-Bitwarden allows users to store and share passwords, manage access to collections, and use two-factor authentication. \
-The project is designed for a small educational environment with a total budget of $50. \
+This project will deploy an official self-hosted Bitwarden password manager on AWS.  
+Bitwarden allows users to store and share passwords, manage access to collections, and use two-factor authentication.  
+The project is designed for a small educational environment with a total budget of $50.  
 This document describes the planned application architecture.
 
 ## 2. Architecture Diagram
@@ -33,20 +33,20 @@ Users connect to Bitwarden through a web browser or browser extension. The Appli
 
 ### 4.1 Container and Database
 
-Bitwarden Lite will run in a single Docker container with a fixed image version. \
-SQLite is used for the MVP because it is simple and does not require a separate database server. \
-Application data will be stored on an encrypted EBS volume in `/opt/bitwarden/bwdata/`. \
+Bitwarden Lite will run in a single Docker container with a fixed image version.  
+SQLite is used for the MVP because it is simple and does not require a separate database server.  
+Application data will be stored on an encrypted EBS volume in `/opt/bitwarden/bwdata/`.  
 The data must not be lost after container restarts or updates.
 
 ### 4.2 HTTPS and SMTP
 
-Users connect to the application using HTTPS on port 443. \
-The Application Load Balancer handles TLS and sends HTTP requests to Bitwarden on port 8080. \
+Users connect to the application using HTTPS on port 443.  
+The Application Load Balancer handles TLS and sends HTTP requests to Bitwarden on port 8080.  
 An external SMTP relay uses port 587 with STARTTLS to send verification emails and organization invitations.
 
 ### 4.3 Secret Management
 
-Bitwarden installation credentials and SMTP credentials will be stored in AWS SSM Parameter Store as SecureString parameters. \
+Bitwarden installation credentials and SMTP credentials will be stored in AWS SSM Parameter Store as SecureString parameters.  
 Passwords, tokens, and other secrets must not be stored in Git.
 
 ## 5. Expected Workload
@@ -62,7 +62,7 @@ Passwords, tokens, and other secrets must not be stored in Git.
 | Vault items | 10–30 |
 | Estimated data size | Less than 100 MB |
 
-These numbers are estimates and must be checked during testing. \
+These numbers are estimates and must be checked during testing.  
 A single EC2 instance with SQLite is expected to be enough for this small project.
 
 ## 6. Security and Logging
@@ -74,9 +74,9 @@ The application must support:
 - Access control for collections.
 - User access revocation.
 
-Only synthetic test passwords will be used. \
-Application and reverse proxy logs will be sent to CloudWatch Logs using CloudWatch Agent. \
-JSON logs should help detect failed login attempts and HTTP errors. \
+Only synthetic test passwords will be used.  
+Application and reverse proxy logs will be sent to CloudWatch Logs using CloudWatch Agent.  
+JSON logs should help detect failed login attempts and HTTP errors.  
 The organization setup depends on the available Bitwarden license.
 
 ## 7. References
