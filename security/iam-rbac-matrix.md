@@ -19,6 +19,7 @@ Owner: Security Engineer. Source of truth for the policies in `infra/modules/iam
 | `BitwardenSecurityRole` | Security Engineer (Alina) | Group `BitwardenSecurity`, MFA | 1 h |
 | `BitwardenEc2Role` | Bitwarden EC2 host | Instance profile | Automatic rotation |
 | `BitwardenRemediationRole` | Auto-remediation Lambda | Lambda service, `aws:SourceAccount` | Per invocation |
+| `BitwardenBackupRole` | AWS Backup daily EBS snapshots | AWS Backup service, `aws:SourceAccount` | Per backup job |
 | `BitwardenGitHubPlanRole` | GitHub Actions, pull requests | OIDC, `sub = repo:saveliikozlov/bitwarden-cloud-vault:pull_request` | 1 h |
 | `BitwardenGitHubApplyRole` | GitHub Actions, `main` branch | OIDC, `sub = repo:saveliikozlov/bitwarden-cloud-vault:ref:refs/heads/main` | 1 h |
 | `BreakGlassRole` | Emergency only | MFA within 15 min, alert on every use, boundary | 30 min by runbook (IAM minimum is 1 h) |
@@ -33,7 +34,7 @@ Legend: ✅ allowed · ⚠️ allowed with a restriction · ❌ denied (implicit
 | Start / stop / reboot Bitwarden EC2 | ⚠️ tag `application=bitwarden` | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
 | Session Manager shell on Bitwarden EC2 | ⚠️ Run As `bwops` | ⚠️ Run As `bwdev` | ❌ | – | ❌ | ❌ | ❌ | ✅ |
 | `AWS-StartSSHSession`, port forwarding | ⛔ | ⛔ | ❌ | – | ❌ | ❌ | ❌ | ✅ |
-| Read Bitwarden logs (`/bitwarden/*`) | ✅ | ⚠️ `/bitwarden/*` only | ✅ | ⚠️ write only | ⚠️ own log group | ✅ | ✅ | ✅ |
+| Read Bitwarden logs (`/bitwarden/*`) | ✅ | ⚠️ `/bitwarden/app` only | ✅ | ⚠️ write only | ⚠️ own log group | ✅ | ✅ | ✅ |
 | Write backups to S3 | ⚠️ via AWS Backup | ❌ | ❌ | ⚠️ PutObject only | ❌ | ❌ | ✅ | ✅ |
 | Download backups | ⚠️ restore tests | ❌ | ⛔ | ❌ | ❌ | ⛔ | ⛔ | ✅ |
 | Delete backups or backup bucket | ⛔ bucket policy | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ bucket policy |
@@ -66,14 +67,24 @@ There is no `arn:aws:iam::<account>:root` statement, so an identity policy with 
 
 ## Bitwarden application RBAC
 
-| Bitwarden role | Members (test users) | Collections | Rights |
-| --- | --- | --- | --- |
-| Owner | Ops (break-glass for the vault) | All | Manage organization, billing, policies |
-| Admin | Security | All | Manage users, groups, collections, policies, event logs |
-| User | Dev, test user | `Engineering` | Read and write items in assigned collections only |
-| User (read-only) | Test user | `Shared-ReadOnly` | View items, cannot edit or export |
+The vault runs a **free Bitwarden organization**: at most 2 members and 2 collections, and no enterprise policies. The design below fits those limits and still demonstrates least privilege inside the vault.
 
-Organization policies: two-step login required, master password policy (min 14 chars), personal vault export disabled. User access revocation is verified in the restore test.
+| Account | Bitwarden role | Collections | Rights |
+| --- | --- | --- | --- |
+| Test user 1 | Owner | `Engineering`, `Shared-ReadOnly` | Manage members, collections and access |
+| Test user 2 | User | `Engineering` (can edit), `Shared-ReadOnly` (view only) | Read and write in `Engineering`, view only in `Shared-ReadOnly`, nothing else |
+| Test user 3 | Not an organization member | – | Personal vault only; demonstrates that a non-member cannot see shared items |
+
+Controls and how they are enforced on the free plan:
+
+| Control | Enforcement |
+| --- | --- |
+| Collection-level least privilege | Organization access settings above |
+| Access revocation | Owner removes test user 2; the shared items disappear from that account (tested in the demo) |
+| Two-step login (TOTP) for every account | Procedure: each test user enables TOTP and it is checked before the demo (NFR-8). The free plan cannot enforce it as a policy. |
+| No real passwords | Only synthetic test credentials are stored |
+
+Target state for a company rollout (Enterprise organization, see `enterprise-scaling-and-compliance.md`): Admin and custom roles, groups, SSO, and enforced policies for two-step login, master password strength (14+ characters) and disabled personal vault export.
 
 ## AWS Academy Learner Lab mode
 

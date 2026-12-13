@@ -32,3 +32,8 @@ output "breakglass_role_arn" {
   description = "Emergency BreakGlassRole ARN."
   value       = var.enable_iam_management ? aws_iam_role.breakglass[0].arn : null
 }
+
+output "backup_role_arn" {
+  description = "BitwardenBackupRole ARN for AWS Backup selections, null when IAM management is off (use LabRole)."
+  value       = var.enable_iam_management ? aws_iam_role.backup[0].arn : null
+}

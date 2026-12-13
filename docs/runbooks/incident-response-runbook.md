@@ -95,7 +95,7 @@ Every incident follows NIST SP 800-61: **Detect → Analyze → Contain → Erad
 **Eradicate.**
 1. Find the root cause from CloudTrail, GuardDuty and the SSM session logs in `/bitwarden/ssm-sessions`.
 2. Rebuild, do not clean: launch a fresh instance from Terraform and restore the latest backup taken before the first malicious event.
-3. Rotate everything the host could read: `/bitwarden/secrets/*` (installation key, SMTP and database passwords) and the ACM/TLS material if the private key was on disk.
+3. Rotate everything the host could read: `/bitwarden/secrets/*` (installation key and SMTP credentials, with `security/scripts/seed-secrets.sh`) and the ACM/TLS material if the private key was on disk.
 
 **Recover.**
 1. Restore from S3 backup (see the backup and restore runbook), verify login, MFA and collection access with the test users.

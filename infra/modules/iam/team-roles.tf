@@ -176,11 +176,13 @@ data "aws_iam_policy_document" "dev" {
     resources = ["*"]
   }
 
+  # Application logs only: host auth logs (/bitwarden/os-auth), VPC Flow Logs and Session Manager
+  # transcripts (/bitwarden/ssm-sessions) stay with the Ops and Security roles.
   statement {
-    sid       = "ReadOnlyBitwardenLogGroups"
+    sid       = "ReadOnlyApplicationLogGroups"
     effect    = "Allow"
     actions   = ["logs:DescribeLogStreams", "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery"]
-    resources = [local.log_groups_arn, "${local.log_groups_arn}:*"]
+    resources = flatten([for arn in local.dev_log_group_arns : [arn, "${arn}:*"]])
   }
 
   statement {
@@ -327,11 +329,49 @@ data "aws_iam_policy_document" "security" {
     }
   }
 
+  # Write-only secret seeding: Security stores new SecureString values (the key policy allows
+  # Encrypt via SSM for key administrators) but the Deny statements below stop any read-back.
+  statement {
+    sid       = "SeedApplicationSecretsWriteOnly"
+    effect    = "Allow"
+    actions   = ["ssm:PutParameter", "ssm:AddTagsToResource"]
+    resources = [local.secrets_arn]
+  }
+
+  statement {
+    sid       = "ListParameterMetadata"
+    effect    = "Allow"
+    actions   = ["ssm:DescribeParameters"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "EncryptSecretsViaSsm"
+    effect    = "Allow"
+    actions   = ["kms:Encrypt", "kms:GenerateDataKey"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.${local.region}.amazonaws.com"]
+    }
+  }
+
   statement {
     sid       = "DenyApplicationSecretsAndBackups"
     effect    = "Deny"
-    actions   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath", "secretsmanager:GetSecretValue", "s3:GetObject"]
+    actions   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParameterHistory", "secretsmanager:GetSecretValue", "s3:GetObject"]
     resources = [local.secrets_arn, "${local.backup_bucket_arn}/*", "arn:${local.partition}:secretsmanager:*:${local.account_id}:secret:*"]
+  }
+
+  # GetParametersByPath is authorized against the requested path only, so a recursive read of
+  # /bitwarden would bypass the prefix-scoped deny above.
+  statement {
+    sid       = "DenyRecursiveParameterReads"
+    effect    = "Deny"
+    actions   = ["ssm:GetParametersByPath"]
+    resources = ["*"]
   }
 }
 

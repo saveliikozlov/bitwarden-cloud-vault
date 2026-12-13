@@ -16,12 +16,9 @@ The key policy has no `arn:aws:iam::<account>:root` statement, so an IAM identit
 
 ## Secrets
 
-Terraform never writes secret values, so they never end up in Terraform state. Secrets are stored manually under `/bitwarden/secrets/`:
+Terraform never writes secret values, so they never end up in Terraform state or in CI. Values are stored under `/bitwarden/secrets/` with `security/scripts/seed-secrets.sh`, which reads them without echo and never passes them as command-line arguments. See `security/secrets-management.md`.
 
-```bash
-aws ssm put-parameter --name /bitwarden/secrets/<name> --type SecureString \
-  --key-id alias/bitwarden-prod --value '<value>'
-```
+`enable_secrets_manager_demo = true` adds one Secrets Manager secret (no value) with a resource policy: reads only by the workload role, TLS only, no deletion without the recovery window, and public policies blocked.
 
 ## Learner Lab
 

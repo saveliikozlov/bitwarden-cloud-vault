@@ -54,3 +54,15 @@ variable "allow_config_delivery" {
   type        = bool
   default     = false
 }
+
+variable "enable_secrets_manager_demo" {
+  description = "Create one Secrets Manager demo secret with a resource policy (0.40 USD per month). The value is set outside Terraform."
+  type        = bool
+  default     = false
+}
+
+variable "secret_reader_arns" {
+  description = "IAM role ARNs allowed to read the demo secret (the Bitwarden workload role)."
+  type        = list(string)
+  default     = []
+}

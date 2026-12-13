@@ -1,14 +1,14 @@
 # Threat model and risk register
 
-Scope: self-hosted Bitwarden Unified on one EC2 instance in a private subnet behind an Application Load Balancer, with S3 backups, in a single AWS account (AWS Academy Learner Lab). Method: STRIDE over the main assets, scored as Likelihood x Impact (1-5 each).
+Scope: self-hosted Bitwarden Lite (single container, SQLite) on one EC2 instance in a private subnet behind an Application Load Balancer, with S3 backups, in a single AWS account (AWS Academy Learner Lab). Method: STRIDE over the main assets, scored as Likelihood x Impact (1-5 each).
 
 ## Assets
 
 | Asset | Why it matters |
 | --- | --- |
-| Encrypted vault database (MSSQL inside the Bitwarden containers) | Every corporate credential. Vault items are encrypted client-side, but metadata and the encrypted blobs are still valuable to an attacker. |
+| Encrypted vault database (SQLite in `/opt/bitwarden/bwdata` on the encrypted EBS volume) | Every corporate credential. Vault items are encrypted client-side, but metadata and the encrypted blobs are still valuable to an attacker. |
 | Backups in S3 | Full copy of the vault, outside the instance. |
-| Application secrets (`/bitwarden/secrets/*`: installation key, SMTP password, database password) | Allow impersonating the server or reading the database directly. |
+| Application secrets (`/bitwarden/secrets/*`: installation id and key, SMTP credentials) | Allow impersonating the server towards Bitwarden and sending mail as the vault. |
 | KMS key `alias/bitwarden-prod` | Decrypts backups and secrets. Deleting it destroys them (crypto-shredding). |
 | AWS control plane (IAM, CloudTrail, Terraform state) | Whoever controls it controls everything above. |
 

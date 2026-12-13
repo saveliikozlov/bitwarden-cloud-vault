@@ -28,3 +28,20 @@ aws ec2 describe-security-groups --group-ids "$SG" --query 'SecurityGroups[0].Ip
 ```
 
 Verified in Learner Lab on 2026-12-09: the rule was revoked 4 seconds after it was added.
+
+## Teardown
+
+The log bucket policy denies `DeleteObject`, `DeleteObjectVersion` and `DeleteBucket` for everyone, and CloudFormation cannot delete a bucket that still has objects. In Learner Lab mode a plain `terraform destroy` therefore stops at `aws_cloudformation_stack.log_bucket`. The same applies to the backup and ALB log buckets.
+
+1. Run `terraform destroy`. Terraform removes the bucket policies first, then fails on the non-empty CloudFormation buckets.
+2. Empty every remaining bucket, including old versions and delete markers (AWS CloudShell has `boto3`):
+
+   ```bash
+   for b in bitwarden-prod-security-logs-<account-id> bitwarden-prod-backups-<account-id> bitwarden-prod-alb-logs-<account-id>; do
+     python3 -c "import boto3, sys; boto3.resource('s3').Bucket(sys.argv[1]).object_versions.delete()" "$b"
+   done
+   ```
+
+3. Run `terraform destroy` again.
+
+In a standard account the buckets are plain `aws_s3_bucket` resources with `force_destroy = true`, so step 1 already succeeds once the bucket policy is gone.
