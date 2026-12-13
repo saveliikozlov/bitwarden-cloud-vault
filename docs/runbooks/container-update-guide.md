@@ -18,17 +18,22 @@ AWS SSM Patch Manager updates the operating system but does not update Docker im
 Use Trivy to check the new Docker image for vulnerabilities.
 
 ```bash
-trivy image --severity HIGH,CRITICAL --exit-code 1 ghcr.io/bitwarden/lite:<version>
+trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 ghcr.io/bitwarden/lite:<version>
 ```
 
+The Trivy image scan must be performed locally or in the CI pipeline, not on the EC2 instance.  
 Replace `<version>` with the selected Bitwarden version.   
 Do not continue if the security scan fails. Review the results with the Security Engineer.
 
 ## 4. Container Update
 
 Update the image version in `docker-compose.yml`.   
-Always use a fixed image version instead of the `latest` tag.   
+Always use a fixed image version instead of the `latest` tag.  
+The Bitwarden Lite image should be pinned by both version tag and SHA-256 digest to ensure reproducible deployments.   
 After the changes are reviewed and approved, use AWS Systems Manager Run Command to run the update on the EC2 instance.
+
+The following commands must be executed as root via AWS Systems Manager Run Command.  
+The `bwops` user is not a member of the Docker group and manages the container using `sudo /usr/local/sbin/bitwarden-ops`.
 
 ```bash
 cd /opt/bitwarden

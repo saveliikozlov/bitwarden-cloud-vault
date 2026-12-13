@@ -11,7 +11,8 @@ This document describes the planned application architecture.
 
 ![Application Architecture](app-architecture.drawio.jpeg)
 
-Users connect to Bitwarden through a web browser or browser extension. The Application Load Balancer sends requests to Bitwarden running on an EC2 instance in a private subnet.
+Users connect to Bitwarden through a web browser or browser extension. The Application Load Balancer sends requests to Bitwarden running on an EC2 instance in a private subnet.  
+Outbound internet access from the private subnet is provided by an EC2-based NAT instance running fck-nat.
 
 ## 3. Technology Stack
 
@@ -55,6 +56,8 @@ Passwords, tokens, and other secrets must not be stored in Git.
 | --- | --- |
 | Organizations | 1 |
 | Test users | 3 |
+| Organization members | 2 (Owner and User) |
+| Users outside the organization | 1 |
 | Collections | 2 |
 | Concurrent users | Up to 3 |
 | Average request rate | Less than 1 request/second |
@@ -76,8 +79,9 @@ The application must support:
 
 Only synthetic test passwords will be used.  
 Application and reverse proxy logs will be sent to CloudWatch Logs using CloudWatch Agent.  
+Bitwarden logs are stored using the `/opt/bitwarden/logs:/var/log/bitwarden` volume mount.  
 JSON logs should help detect failed login attempts and HTTP errors.  
-The organization setup depends on the available Bitwarden license.
+The free Bitwarden organization supports two members and two collections. The third test user remains outside the organization to verify access isolation.
 
 ## 7. References
 
