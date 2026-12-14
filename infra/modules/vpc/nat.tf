@@ -81,7 +81,8 @@ resource "aws_instance" "nat" {
   }
 
   lifecycle {
-    ignore_changes = [ami]
+    # Ignore AMI refreshes and associate_public_ip_address, which AWS flips to true once aws_eip_association attaches the EIP.
+    ignore_changes = [ami, associate_public_ip_address]
   }
 }
 
